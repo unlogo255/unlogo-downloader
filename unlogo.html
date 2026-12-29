@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unlogo Downloader</title>
+<link rel="icon" href="logo.png">
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#0b0f14;color:white;margin:0;padding:18px}
+.box{max-width:560px;margin:auto}
+.logo{width:96px;height:96px;border-radius:24px;object-fit:cover;display:block;margin:24px auto 12px}
+h1{text-align:center;margin:0;font-size:28px}
+.sub{text-align:center;color:#94a3b8;margin:8px 0 24px}
+.card{background:#151c24;border:1px solid #263241;border-radius:20px;padding:18px;margin-bottom:14px}
+label{color:#cbd5e1;font-size:14px}
+input,select{width:100%;padding:15px;border-radius:13px;border:1px solid #334155;background:#0b0f14;color:white;margin:8px 0 14px;font-size:15px}
+button{width:100%;padding:16px;border:none;border-radius:13px;background:linear-gradient(135deg,#0ea5e9,#22c55e);color:white;font-weight:bold;font-size:16px;cursor:pointer}
+button:active{transform:scale(.98)}
+.btn-grey{background:#263241}
+.platforms{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center}
+.platform{background:#151c24;border:1px solid #263241;border-radius:16px;padding:16px 6px;font-size:14px;cursor:pointer}
+.platform span{display:block;font-size:28px;margin-bottom:6px}
+.platform:active{transform:scale(.96)}
+.platform.selected{border:2px solid #22c55e;background:#123524}
+#status{text-align:center;color:#facc15;min-height:22px}
+small{color:#94a3b8}
+.item{padding:12px 0;border-bottom:1px solid #263241;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="box">
+  <img src="logo.png" class="logo" alt="Unlogo Downloader">
+  <h1>Unlogo Downloader</h1>
+  <p class="sub">Download video kutoka sehemu yoyote</p>
+
+  <div class="card">
+    <label>Link ya video</label>
+    <input id="url" placeholder="Paste link ya TikTok, Facebook, Instagram...">
+    <button class="btn-grey" onclick="pasteLink()">📋 Paste Link</button>
+    <br><br>
+    <label>Quality</label>
+    <select id="quality">
+      <option value="best">Best Quality</option>
+      <option value="720">720p</option>
+      <option value="480">480p</option>
+      <option value="audio">Audio tu, MP3</option>
+    </select>
+    <button onclick="downloadVideo()">⬇️ Download</button>
+    <p id="status"></p>
+  </div>
+
+  <div class="platforms">
+    <div class="platform" onclick="chaguaPlatform('TikTok','https://www.tiktok.com',this)"><span>🎵</span>TikTok</div>
+    <div class="platform" onclick="chaguaPlatform('Facebook','https://www.facebook.com',this)"><span>📘</span>Facebook</div>
+    <div class="platform" onclick="chaguaPlatform('Instagram','https://www.instagram.com',this)"><span>📸</span>Instagram</div>
+    <div class="platform" onclick="chaguaPlatform('YouTube','https://www.youtube.com',this)"><span>▶️</span>YouTube</div>
+    <div class="platform" onclick="chaguaPlatform('X / Twitter','https://x.com',this)"><span>𝕏</span>X / Twitter</div>
+    <div class="platform" onclick="chaguaPlatform('Pinterest','https://www.pinterest.com',this)"><span>📌</span>Pinterest</div>
+  </div>
+
+  <br>
+  <div class="card">
+    <h3>🕘 Recent Downloads</h3>
+    <div id="recent"><small>Hakuna ulichodownload bado</small></div>
+    <button class="btn-grey" onclick="futaRecent()">Futa Recent</button>
+  </div>
+
+  <p style="text-align:center"><small>Tumia kwa video zako au ulizoruhusiwa kudownload.</small></p>
+</div>
+
+<script>
+function chaguaPlatform(jina, link, el){
+  document.querySelectorAll(".platform").forEach(function(p){
+    p.classList.remove("selected");
+  });
+  el.classList.add("selected");
+
+  const input = document.getElementById("url");
+  input.placeholder = "Paste link ya " + jina + " hapa";
+  document.getElementById("status").innerText = "Umechagua " + jina + ". Inafunguka...";
+  window.scrollTo({top:0, behavior:"smooth"});
+  input.focus();
+
+  setTimeout(function(){
+    window.open(link, "_blank");
+  }, 600);
+}
+
+async function pasteLink(){
+  try{
+    const text = await navigator.clipboard.readText();
+    document.getElementById("url").value = text;
+  }catch(e){
+    alert("Bonyeza kwa muda kwenye sehemu ya link, chagua Paste");
+  }
+}
+
+async function downloadVideo(){
+  const url = document.getElementById("url").value.trim();
+  const quality = document.getElementById("quality").value;
+  const status = document.getElementById("status");
+
+  if(!url){
+    alert("Paste link ya video kwanza");
+    return;
+  }
+
+  status.innerText = "Inaandaa video, subiri kidogo...";
+
+  try{
+    const response = await fetch("/download", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({url, quality})
+    });
+
+    if(!response.ok){
+      const data = await response.json();
+      status.innerText = data.error || "Imeshindikana";
+      return;
+    }
+
+    const blob = await response.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = quality === "audio" ? "unlogo-audio.mp3" : "unlogo-video.mp4";
+    a.click();
+
+    status.innerText = "Imedownloadiwa ✅";
+    hifadhiRecent(url);
+  }catch(e){
+    status.innerText = "Server haijaunganishwa bado";
+  }
+}
+
+function hifadhiRecent(url){
+  let recent = JSON.parse(localStorage.getItem("unlogoRecent") || "[]");
+  recent.unshift(url);
+  recent = recent.slice(0, 5);
+  localStorage.setItem("unlogoRecent", JSON.stringify(recent));
+  onyeshaRecent();
+}
+
+function onyeshaRecent(){
+  const recent = JSON.parse(localStorage.getItem("unlogoRecent") || "[]");
+  document.getElementById("recent").innerHTML = recent.length
+    ? recent.map(r => '<div class="item"><small>' + r + '</small></div>').join("")
+    : "<small>Hakuna ulichodownload bado</small>";
+}
+
+function futaRecent(){
+  localStorage.removeItem("unlogoRecent");
+  onyeshaRecent();
+}
+
+onyeshaRecent();
+</script>
+</body>
+</html>
